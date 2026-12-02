@@ -59,6 +59,7 @@ extern rmark   store_mark_3(const char *, int);
 extern void   *store_newblock_3(void *, BOOL, int, int, const char *, int);
 extern void    store_release_above_3(void *, const char *, int);
 extern rmark   store_reset_3(rmark, int, const char *, int);
+extern void    store_verify_range(const void *, int, const char *, int);
 
 #endif  /* STORE_H */
 
