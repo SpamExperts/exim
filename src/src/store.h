@@ -76,6 +76,7 @@ extern rmark   store_mark_3(const char *, int);
 extern void *  store_newblock_3(void *, int, int, const char *, int);
 extern void    store_release_above_3(void *, const char *, int);
 extern rmark   store_reset_3(rmark, const char *, int);
+extern void    store_verify_range(const void *, int, const char *, int);
 
 #define GET_UNTAINTED	(const void *)0
 #define GET_TAINTED	(const void *)1

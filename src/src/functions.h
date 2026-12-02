@@ -1051,6 +1051,20 @@ gstring_release_unused_trc(gstring * g, const char * file, unsigned line)
 if (g) store_release_above_3(g->s + (g->size = g->ptr + 1), file, line);
 }
 
+#define gstring_verify(g) \
+	gstring_verify_trc(g, __FUNCTION__, __LINE__)
+
+static inline void
+gstring_verify_trc(const gstring * g, const char * func, int line)
+{
+int i = g->size, j = g->ptr;
+const uschar * s = g->s;
+if (i >= 0 && j >= 0 && j <= i && (i == 0 || s))
+  store_verify_range(s, i, func, line);
+else
+  log_write(0, LOG_MAIN|LOG_PANIC_DIE, "bad string, at %s %d", func, line);
+}
+
 
 /* plain string append to a growable-string */
 

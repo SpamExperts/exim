@@ -1742,7 +1742,11 @@ for (header_line * h = header_list; h; h = h->next)
       }
 
 if (!found) return NULL;	/* No header found */
-if (!g) return US"";
+if (!g)
+  {
+  *newsizep = 0;
+  return US"";
+  }
 
 /* That's all we do for raw header expansion. */
 
@@ -1757,7 +1761,7 @@ charset translation fails. If decoding fails, it returns NULL. */
 
 else
   {
-  int newsize;
+  int newsize = g->size;
   uschar * error, * decoded = rfc2047_decode2(rawhdr,
     check_rfc2047_length, charset, '?', NULL, &newsize, &error);
   if (decoded && !error)
@@ -4772,6 +4776,7 @@ while (*s)
 	yield->size = newsize;
 	yield->ptr = len;
 	yield->s = US value; /* known to be in new store i.e. a copy, so deconst safe */
+	gstring_verify(yield);
 	}
       else
 	yield = string_catn(yield, value, len);
@@ -8405,6 +8410,7 @@ NOT_ITEM: ;
       yield->size = newsize;
       yield->ptr = len;
       yield->s = US value; /* known to be in new store i.e. a copy, so deconst safe */
+      gstring_verify(yield);
       }
     else
       yield = string_catn(yield, value, len);
