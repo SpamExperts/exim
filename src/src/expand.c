@@ -1599,7 +1599,7 @@ Returns:        NULL if the header does not exist, else a pointer to a new
 */
 
 static uschar *
-find_header(uschar *name, int *newsize, unsigned flags, uschar *charset)
+find_header(uschar * name, int * newsizep, unsigned flags, uschar * charset)
 {
 BOOL found = !name;
 int len = name ? Ustrlen(name) : 0;
@@ -1666,7 +1666,7 @@ if (!g) return US"";
 
 /* That's all we do for raw header expansion. */
 
-*newsize = g->size;
+*newsizep = g->size;
 if (flags & FH_WANT_RAW)
   return string_from_gstring(g);
 
@@ -1676,12 +1676,19 @@ charset translation fails. If decoding fails, it returns NULL. */
 
 else
   {
+  int newsize;
   uschar * error, * decoded = rfc2047_decode2(string_from_gstring(g),
-    check_rfc2047_length, charset, '?', NULL, newsize, &error);
-  if (error)
-    DEBUG(D_any) debug_printf("*** error in RFC 2047 decoding: %s\n"
-      "    input was: %s\n", error, g->s);
-  return decoded ? decoded : string_from_gstring(g);
+    check_rfc2047_length, charset, '?', NULL, &newsize, &error);
+  if (decoded && !error)
+    {
+    *newsizep = newsize;
+    return decoded;
+    }
+
+  if (error) DEBUG(D_any)
+    debug_printf("*** error in RFC 2047 decoding: %s\n    input was: %s\n",
+		error, g->s);
+  return string_from_gstring(g);
   }
 }
 
