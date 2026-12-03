@@ -768,6 +768,49 @@ return (void *)newtext;
 
 
 
+/* Locate the storeblock containing a pointer, searching all pools.
+Panics if the pointer is not in any pool block. */
+
+static storeblock *
+block_for_pointer(const void * p, const char * func, int line)
+{
+storeblock * b;
+
+for (int pool = 0; pool < NPOOLS; pool++)
+  if ((b = current_block[pool]))
+    {
+    uschar * bc = US b + ALIGNED_SIZEOF_STOREBLOCK;
+    if (US p >= bc && US p < bc + b->length) return b;
+    }
+
+for (int pool = 0; pool < NPOOLS; pool++)
+  for (b = chainbase[pool]; b; b = b->next)
+    {
+    uschar * bc = US b + ALIGNED_SIZEOF_STOREBLOCK;
+    if (US p >= bc && US p < bc + b->length) return b;
+    }
+
+log_write(0, LOG_MAIN|LOG_PANIC_DIE,
+  "bad memory reference; pool not found, at %s %d", func, line);
+return NULL;
+}
+
+void
+store_verify_range(const void * start, int len, const char * func, int line)
+{
+const storeblock * b1 = block_for_pointer(start, func, line);
+const storeblock * b2;
+
+if (len == 0) return;
+
+b2 = block_for_pointer(US start + len - 1, func, line);
+if (b1 != b2)
+  log_write(0, LOG_MAIN|LOG_PANIC_DIE,
+    "memory range crosses blocks, at %s %d", func, line);
+}
+
+
+
 
 /*************************************************
 *                Malloc store                    *
