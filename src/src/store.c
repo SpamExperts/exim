@@ -245,35 +245,51 @@ return US p >= bc && US p < bc + b->length;
 }
 
 static pooldesc *
-pool_current_for_pointer(const void * p)
+pool_current_for_pointer(const void * p, const storeblock ** bp)
 {
 storeblock * b;
 
 for (quoted_pooldesc * qp = quoted_pools; qp; qp = qp->next)
   if ((b = qp->pool.current_block) && is_pointer_in_block(b, p))
+    {
+    if (bp) *bp = b;
     return &qp->pool;
+    }
 
 for (pooldesc * pp = paired_pools; pp < paired_pools + N_PAIRED_POOLS; pp++)
   if ((b = pp->current_block) && is_pointer_in_block(b, p))
+    {
+    if (bp) *bp = b;
     return pp;
+    }
 return NULL;
 }
 
 static pooldesc *
-pool_for_pointer(const void * p, const char * func, int linenumber)
+pool_for_pointer(const void * p, const storeblock ** bp,
+  const char * func, int linenumber)
 {
 pooldesc * pp;
 storeblock * b;
 
-if ((pp = pool_current_for_pointer(p))) return pp;
+if ((pp = pool_current_for_pointer(p, bp)))
+  return pp;
 
 for (quoted_pooldesc * qp = quoted_pools; qp; qp = qp->next)
   for (b = qp->pool.chainbase; b; b = b->next)
-    if (is_pointer_in_block(b, p)) return &qp->pool;
+    if (is_pointer_in_block(b, p))
+      {
+      if (bp) *bp = b;
+      return &qp->pool;
+      }
 
 for (pp = paired_pools; pp < paired_pools + N_PAIRED_POOLS; pp++)
   for (b = pp->chainbase; b; b = b->next)
-    if (is_pointer_in_block(b, p)) return pp;
+    if (is_pointer_in_block(b, p))
+      {
+      if (bp) *bp = b;
+      return pp;
+      }
 
 #ifndef COMPILE_UTILITY
 stackdump();
@@ -718,7 +734,7 @@ BOOL
 store_extend_3(void * ptr, int oldsize, int newsize,
    const char * func, int linenumber)
 {
-pooldesc * pp = pool_for_pointer(ptr, func, linenumber);
+pooldesc * pp = pool_for_pointer(ptr, NULL, func, linenumber);
 int inc = newsize - oldsize;
 int rounded_oldsize = oldsize;
 
@@ -946,7 +962,7 @@ pooldesc * pp;
 /* Search all pools' "current" blocks.  If it isn't one of those,
 ignore it (it usually will be). */
 
-if ((pp = pool_current_for_pointer(ptr)))
+if ((pp = pool_current_for_pointer(ptr, NULL)))
   {
   storeblock * b = pp->current_block;
   int count, newlength;
@@ -1110,7 +1126,7 @@ void *
 store_newblock_3(void * oldblock, int newsize, int len,
   const char * func, int linenumber)
 {
-pooldesc * pp = pool_for_pointer(oldblock, func, linenumber);
+pooldesc * pp = pool_for_pointer(oldblock, NULL, func, linenumber);
 BOOL release_ok = !is_tainted(oldblock) && pp->store_last_get == oldblock;		/*XXX why tainted not handled? */
 uschar * newblock;
 
@@ -1123,6 +1139,22 @@ newblock = store_get(newsize, oldblock);
 memcpy(newblock, oldblock, len);
 if (release_ok) store_release_3(oldblock, pp, func, linenumber);
 return (void *)newblock;
+}
+
+
+
+void
+store_verify_range(const void * start, int len, const char * func, int line)
+{
+const storeblock * b1, * b2;
+
+(void)  pool_for_pointer(start, &b1, func, line);
+if (len == 0) return;
+
+(void)  pool_for_pointer(start + len - 1, &b2, func, line);
+if (b1 != b2)
+  log_write(0, LOG_MAIN|LOG_PANIC_DIE,
+    "memory range crosses blocks, at %s %d", func, line);
 }
 
 
